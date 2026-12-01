@@ -64,6 +64,7 @@ class SpamCallScreeningService : CallScreeningService() {
         )
         val cfg = ScreeningConfig(
             enabled = settings.enabled,
+            paused = settings.isPaused(),
             blockHidden = settings.blockHidden,
             blockNeighborSpoof = settings.blockNeighborSpoof,
             blockFailedVerification = settings.blockFailedVerification,

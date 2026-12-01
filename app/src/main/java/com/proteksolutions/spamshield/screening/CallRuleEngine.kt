@@ -17,6 +17,8 @@ data class IncomingCall(
 /** Snapshot of the user's settings relevant to screening. */
 data class ScreeningConfig(
     val enabled: Boolean = true,
+    /** Temporarily paused by the user (auto-resumes). */
+    val paused: Boolean = false,
     val blockHidden: Boolean = true,
     val blockNeighborSpoof: Boolean = false,
     val blockFailedVerification: Boolean = true,
@@ -34,7 +36,7 @@ sealed class Decision {
  * Decides whether to block a call. Pure Kotlin (no Android APIs) so it is unit tested.
  *
  * Order of precedence:
- *  1. Screening disabled           -> allow
+ *  1. Screening disabled or paused -> allow
  *  2. Allow list                   -> allow
  *  3. Saved contact (if enabled)   -> allow
  *  4. Hidden caller ID             -> block (if enabled)
@@ -50,6 +52,7 @@ object CallRuleEngine {
 
     fun decide(call: IncomingCall, rules: List<Rule>, cfg: ScreeningConfig): Decision {
         if (!cfg.enabled) return Decision.Allow("Screening off")
+        if (cfg.paused) return Decision.Allow("Blocking paused")
 
         val number = call.number
         val hasNumber = !number.isNullOrBlank() && PhoneNumbers.digits(number).isNotEmpty()

@@ -5,10 +5,13 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,8 +28,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,7 +40,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.proteksolutions.spamshield.BlockNotifier
 import com.proteksolutions.spamshield.data.Settings
+import kotlinx.coroutines.delay
+import java.util.Date
+
+private fun formatTime(ctx: Context, millis: Long): String =
+    DateFormat.getTimeFormat(ctx).format(Date(millis))
 
 private fun hasScreeningRole(ctx: Context): Boolean =
     ctx.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
@@ -65,25 +76,77 @@ fun HomeScreen(refreshTick: Int) {
         localTick++
     }
 
+    // Pause state. Re-checked every 15 s so the screen flips back to "ON" when a pause expires.
+    var pausedUntil by remember { mutableLongStateOf(settings.pausedUntil) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(refreshTick, localTick) {
+        while (true) {
+            pausedUntil = settings.pausedUntil
+            now = System.currentTimeMillis()
+            delay(15_000)
+        }
+    }
+    val paused = now < pausedUntil
+    fun pause(minutes: Int) {
+        settings.pauseFor(minutes)
+        BlockNotifier.notifyPaused(ctx, settings.pausedUntil)
+        localTick++
+    }
+    fun resume() {
+        settings.resume()
+        BlockNotifier.cancelPaused(ctx)
+        localTick++
+    }
+
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Card(
             colors = CardDefaults.cardColors(
-                containerColor = if (roleHeld) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.errorContainer
+                containerColor = when {
+                    !roleHeld -> MaterialTheme.colorScheme.errorContainer
+                    paused -> MaterialTheme.colorScheme.tertiaryContainer
+                    else -> MaterialTheme.colorScheme.primaryContainer
+                }
             )
         ) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    if (roleHeld) "Protection is ON" else "Protection is OFF",
+                    when {
+                        !roleHeld -> "Protection is OFF"
+                        paused -> "Blocking is PAUSED"
+                        else -> "Protection is ON"
+                    },
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Text(
-                    if (roleHeld) "SpamShield screens every incoming call against your rules."
-                    else "Set SpamShield as your caller ID & spam app so it can block calls."
+                    when {
+                        !roleHeld -> "Set SpamShield as your caller ID & spam app so it can block calls."
+                        paused -> "Every call will ring until ${formatTime(ctx, pausedUntil)}. " +
+                            "Blocking turns back on by itself."
+                        else -> "SpamShield screens every incoming call against your rules."
+                    }
                 )
+                if (roleHeld) {
+                    Spacer(Modifier.height(8.dp))
+                    if (paused) {
+                        Button(onClick = { resume() }) { Text("Resume blocking now") }
+                    } else {
+                        Text("Pause blocking for:", style = MaterialTheme.typography.labelLarge)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { pause(15) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Text("15 min")
+                            }
+                            OutlinedButton(onClick = { pause(60) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Text("1 hour")
+                            }
+                            OutlinedButton(onClick = { pause(240) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Text("4 hours")
+                            }
+                        }
+                    }
+                }
                 if (!roleHeld) {
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = {

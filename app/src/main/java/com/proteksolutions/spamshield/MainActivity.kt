@@ -2,11 +2,13 @@ package com.proteksolutions.spamshield
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.core.app.NotificationManagerCompat
+import com.proteksolutions.spamshield.data.Settings
 import com.proteksolutions.spamshield.report.SpamReporter
 import com.proteksolutions.spamshield.ui.SpamShieldRoot
 import com.proteksolutions.spamshield.ui.Tab
@@ -40,6 +42,17 @@ class MainActivity : ComponentActivity() {
         val i = intent ?: return
         val number = i.getStringExtra(EXTRA_NUMBER)
         when (i.action) {
+            ACTION_OPEN_HOME, ACTION_RESUME -> {
+                if (i.action == ACTION_RESUME) {
+                    Settings(this).resume()
+                    BlockNotifier.cancelPaused(this)
+                    Toast.makeText(this, "Call blocking resumed", Toast.LENGTH_SHORT).show()
+                }
+                startTab.intValue = Tab.HOME.ordinal
+                refreshTick.intValue++
+                i.action = null
+                return
+            }
             ACTION_OPEN_BLOCKED -> Unit
             ACTION_REPORT_7726 -> number?.let { SpamReporter.reportTo7726(this, it) }
             ACTION_REPORT_FTC -> number?.let { SpamReporter.reportToFtc(this, it) }
@@ -51,6 +64,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        const val ACTION_OPEN_HOME = "com.proteksolutions.spamshield.OPEN_HOME"
+        const val ACTION_RESUME = "com.proteksolutions.spamshield.RESUME"
         const val ACTION_OPEN_BLOCKED = "com.proteksolutions.spamshield.OPEN_BLOCKED"
         const val ACTION_REPORT_7726 = "com.proteksolutions.spamshield.REPORT_7726"
         const val ACTION_REPORT_FTC = "com.proteksolutions.spamshield.REPORT_FTC"

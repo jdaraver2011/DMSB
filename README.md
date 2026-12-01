@@ -14,6 +14,7 @@ An Android app that automatically blocks spam calls and makes it easy to report 
   - Neighbor spoofing (same area code + exchange as your own number)
   - Block everyone not in contacts (aggressive mode)
   - Contacts always ring, even if they match an area code or prefix rule
+- **Pause blocking** for 15 minutes, 1 hour or 4 hours from the Protection tab, e.g. to take a callback from a blocked area code. Every call rings while paused, a notification shows when blocking will resume (with a **Resume blocking** button), and blocking turns back on by itself.
 - **Reject or silence.** Send blocked callers away, or let the call ring out silently.
 - **Blocked-call history** with the reason each call was blocked.
 - **Recent calls tab** (from your call log) so you can report or block spam that got through.
@@ -26,7 +27,7 @@ Everything stays on the device. There is no server, no account, and no data leav
 
 ## Rule precedence
 
-1. Screening switched off → allow
+1. Screening switched off or paused → allow
 2. Allow list → allow
 3. Saved contact (if "Contacts always ring") → allow
 4. Hidden caller ID → block (if enabled)
@@ -65,6 +66,7 @@ Every push to `main` and every pull request runs the GitHub Actions workflow in 
 ## Notes and limitations
 
 - Requires Android 10 (API 29) or newer.
+- SpamShield only screens **incoming** calls. Outgoing calls (including 800/toll-free numbers) are never blocked by the app.
 - Area code and neighbor-spoofing rules apply to North American (+1) numbers.
 - On many phones Android doesn't send calls from saved contacts to call screening apps at all, so contacts may ring regardless of rules.
 - The FTC and carriers don't offer a public API for consumer reports, so reporting hands off to their own SMS/web flow and you confirm the send.

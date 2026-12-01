@@ -13,6 +13,24 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("enabled", true)
         set(v) = prefs.edit().putBoolean("enabled", v).apply()
 
+    /**
+     * Temporary pause. While System.currentTimeMillis() is before this time, every call is
+     * allowed. 0 = not paused. Blocking resumes automatically when the time passes.
+     */
+    var pausedUntil: Long
+        get() = prefs.getLong("paused_until", 0L)
+        set(v) = prefs.edit().putLong("paused_until", v).apply()
+
+    fun isPaused(now: Long = System.currentTimeMillis()): Boolean = now < pausedUntil
+
+    fun pauseFor(minutes: Int, now: Long = System.currentTimeMillis()) {
+        pausedUntil = now + minutes * 60_000L
+    }
+
+    fun resume() {
+        pausedUntil = 0L
+    }
+
     /** Block calls with no caller ID (private / restricted / unknown). */
     var blockHidden: Boolean
         get() = prefs.getBoolean("block_hidden", true)

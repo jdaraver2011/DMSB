@@ -82,4 +82,16 @@ class CallRuleEngineTest {
         val rules = listOf(Rule(type = RuleType.BLOCK_AREA_CODE, value = "876"))
         assertTrue(!blocked(CallRuleEngine.decide(call("8765551234"), rules, ScreeningConfig(enabled = false))))
     }
+
+    @Test fun pausedAllowsAll() {
+        val rules = listOf(Rule(type = RuleType.BLOCK_AREA_CODE, value = "813"))
+        val cfg = ScreeningConfig(paused = true, blockNonContacts = true)
+        assertTrue(!blocked(CallRuleEngine.decide(call("813-555-1234"), rules, cfg)))
+        assertTrue(!blocked(CallRuleEngine.decide(call(null, hidden = true), rules, cfg)))
+        assertTrue(blocked(CallRuleEngine.decide(call("813-555-1234"), rules, ScreeningConfig())))
+    }
+
+    @Test fun tollFreeNotBlockedByDefault() {
+        assertTrue(!blocked(CallRuleEngine.decide(call("1-800-555-0199"), emptyList(), ScreeningConfig())))
+    }
 }
